@@ -1,0 +1,62 @@
+name: 'BriefGuard Brief Audit'
+description: 'Deterministic 12-check brief readiness audit: 0-10 score, verdict, step summary, optional receipt card, and an idempotent PR comment.'
+author: 'Kasumi Lab'
+branding:
+  icon: 'shield'
+  color: 'green'
+
+inputs:
+  file:
+    description: 'Path to the Markdown or plain-text spec/brief file to audit, relative to the workspace or a full filesystem path.'
+    required: false
+    default: 'SPEC.md'
+  min-score:
+    description: 'Minimum 0-10 BriefGuard score required for the action to pass.'
+    required: false
+    default: '7.0'
+  fail-on-high-ambiguity:
+    description: 'When true, fail the action if the verdict is HIGH_AMBIGUITY.'
+    required: false
+    default: 'true'
+  publish-card:
+    description: 'When true, POST the sanitized brief to BriefGuard to mint a shareable receipt card and badge.'
+    required: false
+    default: 'false'
+  comment-on-pr:
+    description: 'When true, create or update one idempotent PR comment.'
+    required: false
+    default: 'true'
+  github-token:
+    description: 'Optional GitHub credential used only when comment-on-pr is true and only against api.github.com.'
+    required: false
+    default: ''
+
+outputs:
+  score:
+    description: 'Deterministic BriefGuard score from 0 to 10.'
+    value: ${{ steps.briefguard.outputs.score }}
+  verdict:
+    description: 'One of READY_FOR_AGENT, NEEDS_DETAIL, or HIGH_AMBIGUITY.'
+    value: ${{ steps.briefguard.outputs.verdict }}
+  badge_url:
+    description: 'Shareable SVG badge URL when publish-card is true; empty otherwise.'
+    value: ${{ steps.briefguard.outputs.badge_url }}
+  card_url:
+    description: 'Shareable receipt URL when publish-card is true; empty otherwise.'
+    value: ${{ steps.briefguard.outputs.card_url }}
+
+runs:
+  using: composite
+  steps:
+    - id: briefguard
+      name: Run BriefGuard deterministic brief audit
+      shell: bash
+      env:
+        GITHUB_TOKEN: ${{ inputs.github-token }}
+        INPUT_FILE: ${{ inputs.file }}
+        INPUT_MIN_SCORE: ${{ inputs.min-score }}
+        INPUT_FAIL_ON_HIGH_AMBIGUITY: ${{ inputs.fail-on-high-ambiguity }}
+        INPUT_PUBLISH_CARD: ${{ inputs.publish-card }}
+        INPUT_COMMENT_ON_PR: ${{ inputs.comment-on-pr }}
+        PYTHONDONTWRITEBYTECODE: '1'
+      run: python3 "${{ github.action_path }}/scripts/briefguard_action.py"
